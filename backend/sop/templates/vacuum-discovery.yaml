@@ -1,0 +1,96 @@
+# 真空发现 SOP — 当请求落入知识空白区时的结构化探索流程
+# 四级触发器检测真空，5步流程探索，三级深度分级控制投入
+name: 真空发现 SOP
+description: 当请求落入知识空白区（无匹配 Skill、无相似案例、需求模糊、跨域综合）时的结构化探索流程，四级触发器 + 三级深度分级
+version: 1.0.0
+tags:
+  - discovery
+  - vacuum
+  - fallback
+
+# 四级真空触发器（A/B/C/D）
+# A=最高级（无Skill覆盖），D=最低级（跨域综合）
+vacuum_triggers:
+  A:
+    name: 无匹配 Skill
+    description: 用户请求无任何 Skill 可覆盖，全域意图识别置信度 < 阈值
+    level: critical
+  B:
+    name: 无相似案例
+    description: case-retriever FTS5 检索 Top-5 相似度 < 0.3，无可用参考
+    level: major
+  C:
+    name: 需求模糊
+    description: 需求契约提取失败（痛点/目标/约束/排除项 缺 ≥2 项）
+    level: moderate
+  D:
+    name: 跨域综合
+    description: 请求横跨 ≥2 个领域，现有 Skill 链无法单一路由
+    level: minor
+
+# 三级深度分级
+# 深度=迭代次数上限 + 是否自动推进
+depth_levels:
+  mild:
+    name: 轻度探索
+    description: 单次生成-验证循环，适合 C/D 级触发器
+    max_iterations: 1
+    auto_proceed: true
+  deep:
+    name: 深度探索
+    description: 多轮假设-验证循环，适合 A/B 级触发器
+    max_iterations: 3
+    auto_proceed: false
+  self_healing:
+    name: 自愈模式
+    description: 全自动闭环，适合已知模式但无精确匹配的场景
+    max_iterations: 5
+    auto_proceed: true
+
+steps:
+  - id: analyze-input
+    name: 分析输入与触发判定
+    agent: solution-consultant
+    depends_on: []
+    description: 解析用户请求，判定触发哪一级真空触发器，确定深度分级
+    auto_check:
+      - 输出明确的 trigger 等级（A/B/C/D）
+      - 输出选定的 depth_level（mild/deep/self_healing）
+
+  - id: generate-hypotheses
+    name: 生成探索假设
+    agent: architect
+    depends_on:
+      - analyze-input
+    description: 基于触发等级生成 2-3 条可能的解决方案假设，标注置信度和验证方法
+
+  - id: propose-to-user
+    name: 向用户提议方案
+    agent: solution-consultant
+    depends_on:
+      - generate-hypotheses
+    description: 向用户展示假设列表，说明各方案的成本/收益/风险，请求确认
+    auto_check:
+      - 每条假设必须有明确的验证标准
+      - 指定推荐路径及理由
+
+  - id: execute-confirmed-path
+    name: 执行确认路径
+    agent: solution-consultant
+    depends_on:
+      - propose-to-user
+    description: 按用户确认的路径执行探索，深度分级控制迭代次数和自动推进行为
+    auto_check:
+      - 深度分级约束必须遵守（mild ≤1 轮 / deep ≤3 轮需确认 / self_healing ≤5 轮自动）
+      - 每轮输出阶段性成果记录
+
+  - id: enrich-catalog
+    name: 丰富案例目录
+    agent: writing-expert
+    depends_on:
+      - execute-confirmed-path
+    description: 探索成果固化到知识库：更新 cases 表、生成 memory 文件、评估权重
+    auto_check:
+      - 探索成果落地到代码/文档后标记 memory weight=3
+      - 同步更新 context-weights.yaml
+      - 如发现新模式，触发 pattern-miner 记录

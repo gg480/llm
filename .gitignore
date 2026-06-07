@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+paddleocr-env/
+
+# Node
+node_modules/
+.d2工作llmfrontend-tmp/
+
+# Environment
+.env
+.env.local
+
+# IDE local config
+.claude/settings.local.json
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+*.bat.local
+settings.json
+*.db

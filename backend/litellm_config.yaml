@@ -1,0 +1,58 @@
+model_list:
+  - model_name: autoRunning
+    litellm_params:
+      model: openai/autoRunning
+      api_base: http://localhost:9433/v1
+      api_key: none
+      max_tokens: 65536
+    model_info:
+      mode: chat
+      description: "LLM-Router virtual model - Trae only needs this one, backend routes to local/deepseekflash/deepseekpro"
+
+  - model_name: local-coder
+    litellm_params:
+      model: ollama/local-coder:latest
+      api_base: http://localhost:11434
+      max_tokens: 8192
+      rpm: 30
+    model_info:
+      mode: completion
+
+  - model_name: local-qwen
+    litellm_params:
+      model: ollama/local-qwen:latest
+      api_base: http://localhost:11434
+      max_tokens: 8192
+      rpm: 30
+    model_info:
+      mode: completion
+
+  - model_name: tinyllama
+    litellm_params:
+      model: ollama/tinyllama:latest
+      api_base: http://localhost:11434
+      max_tokens: 4096
+      rpm: 30
+    model_info:
+      mode: completion
+
+  - model_name: deepseek-v4-pro
+    litellm_params:
+      model: deepseek/deepseek-v4-pro
+      api_key: os.environ/DEEPSEEK_API_KEY
+      max_tokens: 32768
+    model_info:
+      mode: chat
+
+  - model_name: deepseek-v4-flash
+    litellm_params:
+      model: deepseek/deepseek-v4-flash
+      api_key: os.environ/DEEPSEEK_API_KEY
+      max_tokens: 16384
+    model_info:
+      mode: chat
+
+litellm_settings:
+  drop_params: true
+  set_verbose: false
+  success_callback: ["http://localhost:9433/api/v2/litellm/callback"]

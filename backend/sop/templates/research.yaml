@@ -1,0 +1,41 @@
+# 调研任务 SOP
+name: 调研任务
+description: 技术调研的标准操作流程
+
+steps:
+  - id: define
+    name: 明确调研目标
+    agent: pm
+    description: 确定要回答的关键问题
+    depends_on: []
+
+  - id: search
+    name: 收集信息
+    agent: technical-researcher
+    depends_on:
+      - define
+    description: 搜索开源项目、文档、案例
+
+  - id: evaluate
+    name: 评估方案
+    agent: architect
+    depends_on:
+      - search
+    description: 对比多个方案的成本/收益/风险
+
+  - id: decide
+    name: 输出决策
+    agent: pm
+    depends_on:
+      - evaluate
+    description: 给出明确的建议和理由
+
+  - id: record
+    name: 归档知识
+    agent: writing-expert
+    depends_on:
+      - decide
+    description: 将调研结果写入知识库
+    auto_check:
+      - 新建 memory 文件评估 weight（调研成果落地到代码后标记 weight=3）
+      - 同步更新 context-weights.yaml

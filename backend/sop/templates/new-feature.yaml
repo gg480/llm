@@ -1,0 +1,74 @@
+# 新功能开发 SOP
+name: 新功能开发
+description: 标准的新功能开发流程，从需求分析到框架健康验证（含自动监控门禁）
+
+steps:
+  - name: 需求分析
+    id: requirements-analysis
+    agent: 产品经理
+    description: 理解业务需求，编写 PRD，明确验收标准
+    depends_on: []
+
+  - name: 技术设计
+    id: technical-design
+    agent: 架构师
+    description: 系统架构设计，接口契约定义，数据库 schema 设计
+    depends_on:
+      - requirements-analysis
+    auto_check:
+      - architect 在 decisions.md 写入 ADR（必须）
+      - 检查 architecture.md 是否需更新
+
+  - name: 后端开发
+    id: backend-development
+    agent: 后端工程师
+    description: API 实现，业务逻辑，数据层开发
+    depends_on:
+      - technical-design
+    auto_check:
+      - backend-developer 完成时执行 pytest，failed > 0 阻断后续步骤
+
+  - name: 前端开发
+    id: frontend-development
+    agent: 前端工程师
+    description: UI 组件开发，API 对接，交互实现
+    depends_on:
+      - technical-design
+    auto_check:
+      - frontend-developer 完成时执行 pnpm build，有 error 阻断后续步骤
+
+  - name: 联调测试
+    id: integration-testing
+    agent: 测试工程师
+    description: 前后端联调，集成测试，E2E 测试
+    depends_on:
+      - backend-development
+      - frontend-development
+    auto_check:
+      - qa-engineer 完成时更新 tech-debt.md 条目状态
+
+  - name: 上线部署
+    id: deployment
+    agent: 运维工程师
+    description: 生产环境部署，监控配置，灰度发布
+    depends_on:
+      - integration-testing
+
+  - name: 线上验证
+    id: production-verification
+    agent: 测试工程师
+    description: 线上冒烟测试，监控确认，反馈收集
+    depends_on:
+      - deployment
+
+  - name: 框架健康验证
+    id: framework-health-check
+    agent: solution-consultant
+    description: 自动检查 handover 膨胀度、测试回归、架构偏离、决策完整性。此步骤失败时 Sprint 不可关闭
+    depends_on:
+      - production-verification
+    auto_check:
+      - handover.md 行数 < 500
+      - 全量测试 0 failed
+      - 无未声明的架构偏离
+      - 所有重大变更都有 ADR

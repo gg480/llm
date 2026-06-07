@@ -1,0 +1,38 @@
+# 重构任务 SOP
+name: 重构任务
+description: 代码重构的标准操作流程
+
+steps:
+  - id: analyze
+    name: 分析现有代码
+    agent: developer
+    description: 阅读和理解需要重构的代码区域
+    depends_on: []
+
+  - id: plan
+    name: 制定重构方案
+    agent: architect
+    depends_on:
+      - analyze
+    description: 确定重构目标、范围和方案
+
+  - id: implement
+    name: 执行重构
+    agent: developer
+    depends_on:
+      - plan
+    description: 按方案逐块重构
+
+  - id: verify
+    name: 验证不破坏功能
+    agent: qa
+    depends_on:
+      - implement
+    description: 运行测试、对比输出
+
+  - id: cleanup
+    name: 清理旧代码
+    agent: developer
+    depends_on:
+      - verify
+    description: 删除废弃代码和注释

@@ -1,0 +1,108 @@
+# 上下文权重声明系统
+# 用途：在构建对话上下文时，按权重排序决定加载优先级
+# 原则：weight < 5 的文件仅在显式引用时加载，不进入默认上下文
+# 维护者：solution-consultant
+# 审查周期：每个 Sprint 结束时审查一次权重
+
+version: "1.0"
+last_reviewed: "2026-06-01"
+
+# ─── 记忆文件权重 ───
+memory_files:
+  - path: "architecture.md"
+    weight: 10
+    owner: "architect"
+    ttl: "permanent"
+    scope: "项目架构、模块职责、API端点、设计原则"
+    monitor_point: "architecture_deviation"
+    load_policy: "always"
+    description: "架构文档是项目骨架，所有Agent必须基于此工作"
+
+  - path: "decisions.md"
+    weight: 10
+    owner: "architect"
+    ttl: "permanent"
+    scope: "架构决策记录（ADR），含决策背景、选项、结论、影响"
+    monitor_point: "decision_completeness"
+    load_policy: "always"
+    description: "架构决策不可丢，防止重复犯错"
+
+  - path: "current-sprint.md"
+    weight: 9
+    owner: "pm"
+    ttl: "1_sprint"
+    scope: "当前冲刺任务表、调度序列、基线状态"
+    monitor_point: "sprint_burndown"
+    load_policy: "always"
+    description: "当前工作清单，Sprint结束后归档旧版本"
+
+  - path: "tech-debt.md"
+    weight: 8
+    owner: "qa"
+    ttl: "permanent"
+    scope: "技术债务清单，含严重度、状态、修复路径"
+    monitor_point: "debt_resolution_rate"
+    load_policy: "always"
+    description: "债务不还利息越滚越大，必须在上下文中可见"
+
+  - path: "context-weights.yaml"
+    weight: 8
+    owner: "solution-consultant"
+    ttl: "permanent"
+    scope: "上下文权重声明系统本身"
+    monitor_point: "weight_accuracy"
+    load_policy: "always"
+    description: "元规则：文件的文件"
+
+  - path: "monitor-points.yaml"
+    weight: 8
+    owner: "solution-consultant"
+    ttl: "permanent"
+    scope: "可监控点定义，评判任务是否在主控线上"
+    monitor_point: "monitor_coverage"
+    load_policy: "always"
+    description: "监控点清单，每个Sprint结束时评估"
+
+  - path: "handover.md"
+    weight: 5
+    owner: "writing-expert"
+    ttl: "3_sprints"
+    scope: "最近3个Sprint的交接记录"
+    monitor_point: "handover_growth"
+    load_policy: "conditional"
+    load_condition: "lines < 500"
+    description: "仅保留最近3个Sprint，超500行自动触发归档警告"
+
+  - path: "research-routeLLM.md"
+    weight: 3
+    owner: "technical-researcher"
+    ttl: "permanent"
+    scope: "RouteLLM源码调研（参考用，不参与日常上下文）"
+    load_policy: "on_demand"
+    description: "调研成果已落地到代码，文件仅作归档参考"
+
+# ─── 规则文件权重 ───
+rules_files:
+  - path: "project_rules.md"
+    weight: 10
+    owner: "init-project"
+    ttl: "permanent"
+    scope: "项目规则、团队阵容、技能体系、文件所有权"
+    load_policy: "always"
+    description: "项目宪法，最高优先级"
+
+# ─── 上下文构建策略 ───
+context_build_strategy:
+  max_total_lines: 1500
+  priority_order:
+    - "project_rules.md"       # 10
+    - "architecture.md"         # 10
+    - "decisions.md"            # 10
+    - "current-sprint.md"       # 9
+    - "tech-debt.md"            # 8
+    - "context-weights.yaml"    # 8
+    - "monitor-points.yaml"     # 8
+    - "handover.md"             # 5 (conditional)
+  overflow_policy: "drop_lowest_weight"
+  handover_size_warning_threshold: 500
+  handover_size_block_threshold: 800

@@ -1,0 +1,108 @@
+# 设计研讨 SOP — 需求不确定/开发方案不明确阶段的前期研讨流程
+# 含需求澄清 → 方案研讨 → Skill检索 → 任务分解 → 假设验证 → 模式路由 → 归档全链路
+name: 设计研讨 SOP
+description: 面向需求不确定/开发方案不明确阶段的方案团队内部研讨流程，含需求澄清→方案研讨→Skill检索→任务分解→假设验证→模式路由→归档全流程
+tags: [design, research, workshop, planning]
+version: 1.0.0
+
+steps:
+  - id: clarify-requirements
+    name: 需求接收与清晰度评估
+    agent: solution-consultant
+    depends_on: []
+    description: 接收原始需求，进行清晰度评估。识别模糊点、矛盾点、信息缺口，输出结构化 RequirementContract（痛点/目标/约束/排除项）
+    auto_check:
+      - 已提取痛点（用户当前遇到了什么问题）
+      - 已明确目标（期望达成的效果是什么）
+      - 已列出硬约束（技术栈/预算/时间线/兼容性）
+      - 已列出排除项（Non-Goals，明确本次不做的事情）
+      - 清晰度自评分数已记录（1-10分，<6分标记需团队研讨）
+
+  - id: team-workshop
+    name: 方案团队研讨
+    agent: solution-consultant
+    depends_on:
+      - clarify-requirements
+    description: 团队（solution-consultant + architect + backend-developer + frontend-developer）围绕 RequirementContract 进行方案研讨，产出候选方案集（≥2个），记录每个方案的核心思路、优缺点和实现成本预估
+    auto_check:
+      - 候选方案 ≥ 2 个
+      - 每个方案记录了核心思路和关键差异点
+      - 每个方案有实现成本预估（人·天级别）
+      - 研讨中发现了哪些信息缺口（标记为待确认）
+      - 团队意见分歧点已记录
+
+  - id: skill-coverage-scan
+    name: Skill覆盖度检索
+    agent: solution-consultant
+    depends_on:
+      - team-workshop
+    description: 检索中枢仓库和本项目已有的 Skill 目录，判断候选方案的各个环节是否有现成 Skill 可复用。对每个候选方案输出 Skill 覆盖矩阵（哪些环节可复用什么 Skill，哪些环节需要新建 Skill 或走 generic-task 兜底）
+    auto_check:
+      - 对每个候选方案进行了 Skill 覆盖分析
+      - 标注了哪些环节已有现成 Skill（复用率）
+      - 标注了哪些环节需要新建 Skill 或走 generic-task 兜底
+      - 候选方案的 Skill 复用率已记录（百分比）
+
+  - id: task-decomposition
+    name: 开发任务分解
+    agent: architect
+    depends_on:
+      - skill-coverage-scan
+    description: 基于选定的技术方案进行模块级任务分解，定义模块边界、数据流方向、接口契约。输出为结构化任务树（Module → Story → Task），确保每个任务有清晰的验收标准和预估工时
+    auto_check:
+      - 任务树已按 Module → Story → Task 三级结构分解
+      - 每个 Task 标注了所有者 Agent
+      - 模块间的数据流方向已定义
+      - 关键接口契约有初步定义（允许后续细化）
+      - 总工时预估已汇总
+      - 已识别出可并行执行的 Task 组
+
+  - id: assumptions-explicit
+    name: 关键假设显式化
+    agent: solution-consultant
+    depends_on:
+      - task-decomposition
+    description: 从需求分析和方案研讨中提取所有未经验证的关键假设（关于用户行为、性能预期、第三方依赖、数据量级等），对每个假设标注风险等级（高/中/低）和验证方法
+    auto_check:
+      - 关键假设清单已生成（至少包含业务假设和技术假设两类）
+      - 每个假设标注了风险等级（高/中/低）
+      - 高风险假设标注了验证方法和验证时机
+      - 假设清单已同步到项目 memory 供后续追查
+      - 假设验证失败时的预案（Plan B）已记录
+
+  - id: mode-routing
+    name: 模式路由决策 (L1/L2/L3/L4)
+    agent: solution-consultant
+    depends_on:
+      - assumptions-explicit
+    description: 依据需求清晰度、Skill覆盖度、风险评估结果，选择最匹配的开发模式路由：L1-新功能开发（new-feature SOP）/ L2-探索型开发（exploratory-dev SOP）/ L3-设计研讨（当前SOP自身闭环）/ L4-需求兜底。输出路由决策记录
+    auto_check:
+      - 模式路由选择有明确的决策理由
+      - 路由后的 SOP 已有实例化执行计划
+      - L1/L2/L3/L4 四选一，不存在模糊路由
+      - 路由决策已同步到 current-sprint.md
+      - 若路由为 L3（设计研讨闭环），标记需要下一轮再评估
+
+  - id: archive-decisions
+    name: 归档决策过程
+    agent: writing-expert
+    depends_on:
+      - mode-routing
+    description: 将本轮的方案研讨、关键假设、模式路由决策写入 decisions.md（ADR 格式），确保决策上下文可追溯
+    auto_check:
+      - decisions.md 已新增至少一条 ADR 记录
+      - ADR 包含：背景、方案对比、决策理由、备选方案
+      - architecture.md 如有变更需要同时更新
+      - architec 签审确认
+
+  - id: case-ingest
+    name: 案例入库
+    agent: writing-expert
+    depends_on:
+      - archive-decisions
+    description: 将本轮设计研讨的心路历程、决策逻辑、踩坑经验整理为案例，调用 case-collector 入库，供未来检索复用
+    auto_check:
+      - 案例包含了需求背景和核心决策逻辑
+      - 案例标注了适用的场景标签和排除标签
+      - 案例质量分已评估（≥ 7/10 方可入库）
+      - 案例已关联对应的 ADR 编号

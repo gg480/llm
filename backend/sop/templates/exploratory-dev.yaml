@@ -1,0 +1,65 @@
+# 探索型开发 SOP — 在无先例参考时从零探索的方案
+# 先关案例库、做需求锚定，再开发
+name: 探索型开发 SOP
+description: 在无先例参考时从零探索的方案，先关案例库、做需求锚定，再开发
+
+steps:
+  - id: requirement-contract
+    name: 需求契约提取
+    agent: solution-consultant
+    depends_on: []
+    description: 从用户描述中提取 RequirementContract（痛点/目标/约束/排除项）
+
+  - id: design-without-cases
+    name: 关闭案例库，从零探索设计
+    agent: architect
+    depends_on:
+      - requirement-contract
+    description: case-retriever 设为 none 模式，基于需求契约做用户旅程 → 痛点 → 功能映射
+
+  - id: constraint-review
+    name: 约束合规审查
+    agent: solution-consultant
+    depends_on:
+      - design-without-cases
+    description: 检查设计方案是否违反任何硬约束，Non-Goals 是否被误包含
+
+  - id: implement
+    name: 受限开发
+    agent: backend-developer
+    depends_on:
+      - constraint-review
+    description: 基于已验证的设计方案进行增量实现，每完成一个 User Story 触发中程验证
+
+  - id: mid-verify
+    name: 中程验证门
+    agent: qa-engineer
+    depends_on:
+      - implement
+    description: 验证产出是否在需求契约范围内、是否有 scope creep
+
+  - id: exploratory-verify
+    name: 质疑性沙箱验证
+    agent: qa-engineer
+    depends_on:
+      - mid-verify
+    description: 在沙箱中用 Playwright 六模式攻击性测试（顺流程/跳流程/回退篡改/随机乱点/破坏性输入/并发冲击）
+
+  - id: experience-review
+    name: 体验走查验收
+    agent: qa-engineer
+    depends_on:
+      - exploratory-verify
+    description: HUMAN-REVIEW 确认体验符合预期，偏离度 < 阈值
+
+  - id: framework-health-check
+    name: 框架健康验证
+    agent: solution-consultant
+    depends_on:
+      - experience-review
+    description: 自动检查 handover 膨胀度、测试回归、架构偏离、决策完整性。此步骤失败时 Sprint 不可关闭
+    auto_check:
+      - handover.md 行数 < 500
+      - 全量测试 0 failed
+      - 无未声明的架构偏离
+      - 所有重大变更都有 ADR

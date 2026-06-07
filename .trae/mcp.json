@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "llm-router": {
+      "description": "LLM-Router 智能路由 + 书记员 + OCR 能力中心",
+      "url": "http://localhost:9433/mcp/sse",
+      "headers": {
+        "START_MCP_TIMEOUT_MS": "60000",
+        "RUN_MCP_TIMEOUT_MS": "120000"
+      }
+    }
+  }
+}

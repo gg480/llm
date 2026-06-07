@@ -1,0 +1,23 @@
+- generic [ref=e28]:
+  - generic [ref=e29]:
+    - img [ref=e31]
+    - heading "Tutor Empowerment" [level=1] [ref=e34]
+    - paragraph [ref=e35]: 家教赋能平台
+  - generic [ref=e36]:
+    - generic [ref=e37]:
+      - generic [ref=e38]: 登录
+      - generic [ref=e39]: 输入您的账号信息登录系统
+    - generic [ref=e40]:
+      - generic [ref=e41]:
+        - generic [ref=e42]:
+          - generic [ref=e43]: 用户名
+          - textbox "用户名" [ref=e44]:
+            - /placeholder: 请输入用户名
+            - text: teacher
+        - generic [ref=e45]:
+          - generic [ref=e46]: 密码
+          - textbox "密码" [active] [ref=e47]:
+            - /placeholder: 请输入密码
+            - text: teacher123
+        - button "登录" [ref=e48]
+      - paragraph [ref=e50]: 演示账号：teacher / teacher123

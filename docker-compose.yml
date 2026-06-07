@@ -1,0 +1,62 @@
+services:
+  hermes:
+    image: nousresearch/hermes-agent:0.8.0
+    container_name: hermes
+    restart: unless-stopped
+
+    # 网关模式长期运行
+    command: gateway run
+
+    # 安全配置
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+      - CHOWN
+      - FOWNER
+    read_only: true
+    pids_limit: 256
+    shm_size: 1g
+
+    # 资源限制
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: "2.0"
+
+    # 网络
+    ports:
+      - "8642:8642"   # Web UI（按需开启）
+
+    # 数据持久化
+    volumes:
+      - /data_s001/docker/hermes/data:/opt/data:rw
+      - /data_s001/docker/hermes/workspace:/workspace:rw
+      - /data_s001/docker/hermes/logs:/var/log/hermes:rw
+
+    # 临时目录
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=512m
+
+    # 环境变量
+    environment:
+      - HERMES_DATA_DIR=/opt/data
+      - TERM=xterm-256color
+
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "hermes", "doctor"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+    # 日志
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

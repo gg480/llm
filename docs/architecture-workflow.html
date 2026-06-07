@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM-Router 智能体协作体系 - 整体工作流程</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card-bg: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --accent: #58a6ff;
+    --accent2: #3fb950;
+    --accent3: #d2991d;
+    --accent4: #f78166;
+    --danger: #f85149;
+    --purple: #bc8cff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 28px;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle {
+    text-align: center;
+    color: #8b949e;
+    margin-bottom: 32px;
+    font-size: 14px;
+  }
+  .diagram-container {
+    max-width: 1400px;
+    margin: 0 auto 40px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    overflow-x: auto;
+  }
+  .diagram-container h2 {
+    font-size: 18px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .diagram-container h3 {
+    font-size: 15px;
+    color: var(--text);
+    margin: 20px 0 12px;
+  }
+  .mermaid {
+    display: flex;
+    justify-content: center;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .legend-dot {
+    width: 14px; height: 14px;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .dot-solo { background: #58a6ff; }
+  .dot-orch { background: #bc8cff; }
+  .dot-os   { background: #3fb950; }
+  .dot-bridge { background: #d2991d; }
+  .dot-agent { background: #f78166; }
+  .dot-skill { background: #8b949e; }
+  .dot-rule  { background: #f85149; }
+  .dot-call  { background: #21262d; }
+</style>
+</head>
+<body>
+
+<h1>🧠 LLM-Router 智能体协作体系 — 整体工作流程</h1>
+<p class="subtitle">来源：中枢仓库 (central-skill-repo) ｜ 项目 (llm-router)</p>
+
+<!-- ==================== 图1：总览 ==================== -->
+<div class="diagram-container">
+  <h2>一、整体架构总览</h2>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot dot-solo"></div> SOLO Coder</div>
+    <div class="legend-item"><div class="legend-dot dot-orch"></div> skill-orchestrator</div>
+    <div class="legend-item"><div class="legend-dot dot-os"></div> agent-os</div>
+    <div class="legend-item"><div class="legend-dot dot-bridge"></div> hub-agent-bridge</div>
+    <div class="legend-item"><div class="legend-dot dot-agent"></div> Agent</div>
+    <div class="legend-item"><div class="legend-dot dot-skill"></div> Skill</div>
+    <div class="legend-item"><div class="legend-dot dot-rule"></div> Rules</div>
+  </div>
+  <pre class="mermaid">
+flowchart TB
+    subgraph USER["👤 用户"]
+        U1["输入需求 / 问题 / 想法"]
+    end
+
+    subgraph ENTRY["🔷 第一层：SOLO Coder（总指挥）"]
+        SC1["📖 读 architecture.md + current-sprint.md + project_rules.md"]
+        SC2["🧠 理解意图 + 任务分类"]
+        SC3["📋 创建 Todo 清单 + 规划路径"]
+        SC4["⚡ 不写实现代码，只做调度决策"]
+    end
+
+    subgraph ORCH["🔮 第二层：skill-orchestrator（编排中枢）"]
+        O1["🔍 推理前置 REASONING PREFLIGHT<br/>生成假设 → 反事实检查 → 置信度评估"]
+        O2["🔄 循环感知 CYCLE DETECTION<br/>微循环 / 中循环 / 大循环 / 新请求"]
+        O3["📊 阶段感知 STAGE DETECTION<br/>NEXUS Phase 0~6 生命周期匹配"]
+        O4["🗺️ 6域路由分发<br/>调研 / 产品 / 内容 / 开发 / 数据 / 协作"]
+    end
+
+    subgraph BRIDGE["🔗 hub-agent-bridge（连接验证）"]
+        B1["验证中枢仓库连接状态"]
+        B2["HUB-200 正常 | HUB-201 降级 | HUB-500 断连"]
+    end
+
+    subgraph AOS["🟢 第三层：agent-os（全周期管理）"]
+        A1["⏯️ 执行前：查知识库 → 加载 benchmark → 创建 checkpoint"]
+        A2["▶️ 执行中：推进 Skill 链（DAG并行）<br/>HUMAN-REVIEW 暂停点"]
+        A3["✅ 执行后：QA验证(最多3次) → 自动归档 → 反思 → 学习触发"]
+    end
+
+    subgraph AGENTS["👥 第四层：智能体团队（21个Agent）"]
+        AG1["方案团队(5)：solution-consultant / ai-engineering-consultant / technical-researcher / architect / writing-expert"]
+        AG2["开发团队(4)：backend / frontend / qa / devops"]
+        AG3["业务角色(12)：security / code-reviewer / database-optimizer / pm / ..."]
+    end
+
+    subgraph SKILLS["📦 第五层：技能库（26个Skill）"]
+        SK1["编排系统(7)：team-sop / code-review / multi-project-hub / init-project"]
+        SK2["调研方案(5)：open-source-research / tech-selection / feasibility-assessment / requirements-clarification / solution-planning"]
+        SK3["开发测试(7)：api-design / db-migration / frontend-component / write-tests / playwright-cli / deploy-check"]
+        SK4["内容办公(8)：writing-expert / ppt-generator / paper-analysis / pdf-processing / ..."]
+        SK5["协作自动化(4)：agent-team / multi-agent-meeting / chrome-automation / ..."]
+    end
+
+    subgraph RULES["📜 规则体系"]
+        R1["中枢 project_rules.md（宪法级）"]
+        R2["项目 project_rules.md（继承+专属）"]
+        R3["user_rules.md（个人偏好）"]
+        R4["调用时机矩阵(4表) / 文件所有权表 / 权限粒度"]
+    end
+
+    subgraph MEMORY["💾 记忆系统"]
+        M1["architecture.md"]
+        M2["handover.md"]
+        M3["current-sprint.md"]
+        M4["tech-debt.md"]
+    end
+
+    subgraph OUTPUT["🎯 输出"]
+        OUT1["代码实现"]
+        OUT2["文档/报告"]
+        OUT3["测试报告"]
+        OUT4["部署上线"]
+    end
+
+    U1 --> SC1
+    SC1 --> SC2
+    SC2 --> SC3
+    SC3 --> SC4
+    SC4 --> O1
+
+    RULES -.->|"约束"| SC1
+    RULES -.->|"约束"| ORCH
+    RULES -.->|"约束"| AOS
+    RULES -.->|"约束"| AGENTS
+    MEMORY -.->|"读取/写入"| SC1
+    MEMORY -.->|"读取/写入"| AGENTS
+
+    O1 --> O2 --> O3 --> O4
+    O4 -->|"启动前"| B1
+    B1 --> B2
+    B2 -->|"连接正常"| A1
+
+    A1 --> A2 --> A3
+    A2 -->|"派工"| AG1
+    A2 -->|"派工"| AG2
+    A2 -->|"按需"| AG3
+
+    AG1 -->|"调用"| SK2
+    AG1 -->|"调用"| SK3
+    AG2 -->|"调用"| SK3
+    AG2 -->|"调用"| SK4
+    AG3 -->|"调用"| SK5
+
+    A3 --> OUTPUT
+
+    style USER fill:#1a1a2e,stroke:#e94560,color:#eee
+    style ENTRY fill:#0a1628,stroke:#58a6ff,color:#c9d1d9
+    style ORCH fill:#1a0a2e,stroke:#bc8cff,color:#c9d1d9
+    style BRIDGE fill:#2e1a0a,stroke:#d2991d,color:#c9d1d9
+    style AOS fill:#0a2e1a,stroke:#3fb950,color:#c9d1d9
+    style AGENTS fill:#2e0a0a,stroke:#f78166,color:#c9d1d9
+    style SKILLS fill:#1a1a1a,stroke:#8b949e,color:#c9d1d9
+    style RULES fill:#2e0000,stroke:#f85149,color:#c9d1d9
+    style MEMORY fill:#0d1117,stroke:#30363d,color:#c9d1d9
+    style OUTPUT fill:#0a2e2e,stroke:#3fb950,color:#c9d1d9
+  </pre>
+</div>
+
+<!-- ==================== 图2：协作流程 ==================== -->
+<div class="diagram-container">
+  <h2>二、team-sop 通用调度序列（8步）</h2>
+  <pre class="mermaid">
+sequenceDiagram
+    actor User as 👤 用户
+    participant SC as 🔷 SOLO Coder
+    participant Orch as 🔮 skill-orchestrator
+    participant Bridge as 🔗 hub-agent-bridge
+    participant OS as 🟢 agent-os
+    participant Plan as 👥 方案团队
+    participant Dev as 👥 开发团队
+    participant Memory as 💾 记忆系统
+    participant Output as 🎯 交付物
+
+    User->>SC: 发起请求
+    activate SC
+
+    SC->>Memory: Step1: 读 architecture.md + current-sprint.md
+    Memory-->>SC: 返回上下文
+
+    SC->>Orch: Step2: 调用 skill-orchestrator
+    activate Orch
+    Orch->>Orch: 推理前置 + 循环感知 + 阶段感知
+    Orch->>Orch: 6域路由匹配
+    Orch-->>SC: 返回路由决策 + Skill链
+    deactivate Orch
+
+    SC->>Bridge: Step3: 验证中枢连接
+    activate Bridge
+    Bridge-->>SC: HUB-200 ✅
+    deactivate Bridge
+
+    SC->>Plan: Step5: 按需调度方案团队
+    activate Plan
+    Note over Plan: solution-consultant / architect /<br/>technical-researcher / ai-eng-consultant
+    Plan-->>SC: 方案 / 设计 / 调研报告
+    deactivate Plan
+
+    SC->>OS: Step6: 触发 agent-os 执行
+    activate OS
+    OS->>OS: 创建 checkpoint + 加载 benchmark
+    OS->>Dev: 自动派工
+    activate Dev
+    Note over Dev: backend + frontend 并行
+    Dev-->>OS: 代码提交
+    deactivate Dev
+
+    OS->>OS: Step7: QA 验证 + code-review
+    OS->>Memory: Step8: writing-expert 输出文档<br/>+ 更新 handover.md
+    OS->>Output: 交付
+    OS-->>SC: 闭环完成
+    deactivate OS
+
+    SC-->>User: 任务完成 ✅
+    deactivate SC
+  </pre>
+</div>
+
+<!-- ==================== 图3：派工责任矩阵 ==================== -->
+<div class="diagram-container">
+  <h2>三、派工责任矩阵</h2>
+  <pre class="mermaid">
+flowchart LR
+    subgraph PLAN["🗂️ 方案团队产出"]
+        P1["📋 PM Sprint 规划<br/>current-sprint.md"]
+        P2["🏗️ Architect 架构设计<br/>接口定义 / 数据格式"]
+        P3["🔬 technical-researcher<br/>调研报告"]
+        P4["🩺 solution-consultant<br/>诊断结论"]
+    end
+
+    subgraph DEV["⚒️ 开发团队接单"]
+        D1["Backend + Frontend<br/>并行开发"]
+        D2["Backend + Frontend<br/>按接口实现"]
+        D3["solution-consultant<br/>评审调研结论"]
+        D4["Architect<br/>设计方案"]
+    end
+
+    subgraph NEXT["🔁 下一环节"]
+        N1["api-design → db-migration → write-tests"]
+        N2["api-design → frontend-design → code-review"]
+        N3["solution-planning → task-breakdown"]
+        N4["技术方案评审 → 派工开发"]
+    end
+
+    P1 -->|"自动派工"| D1 --> N1
+    P2 -->|"自动派工"| D2 --> N2
+    P3 -->|"评审"| D3 --> N3
+    P4 -->|"设计"| D4 --> N4
+
+    style PLAN fill:#2e0a0a,stroke:#f78166,color:#c9d1d9
+    style DEV fill:#0a2e1a,stroke:#3fb950,color:#c9d1d9
+    style NEXT fill:#0a1628,stroke:#58a6ff,color:#c9d1d9
+  </pre>
+</div>
+
+<!-- ==================== 图4：6域路由 ==================== -->
+<div class="diagram-container">
+  <h2>四、6域路由分发 + 典型调度链</h2>
+  <pre class="mermaid">
+flowchart TB
+    ORCH["🔮 skill-orchestrator<br/>意图识别 + 路由"]
+
+    ORCH --> A
+    ORCH --> B
+    ORCH --> C
+    ORCH --> D
+    ORCH --> E
+    ORCH --> F
+
+    subgraph A["域A：调研与选型"]
+        A1["technical-researcher"]
+        A2["open-source-research"]
+        A3["tech-selection"]
+        A4["feasibility-assessment"]
+        A1 --> A2
+        A2 --> A3 --> A4
+    end
+
+    subgraph B["域B：产品与规划"]
+        B1["solution-consultant"]
+        B2["requirements-clarification"]
+        B3["solution-planning"]
+        B4["task-breakdown"]
+        B1 --> B2
+        B2 --> B3 --> B4
+    end
+
+    subgraph C["域C：内容创作"]
+        C1["intelligent-content-system"]
+        C2["url-to-markdown"]
+        C3["format-markdown"]
+        C4["illustrator"]
+        C5["publish"]
+        C1 --> C2
+        C2 --> C3 & C4
+        C3 --> C5
+        C4 --> C5
+    end
+
+    subgraph D["域D：开发与自动化"]
+        D1["architect"]
+        D2["api-design"]
+        D3["db-migration"]
+        D4["frontend-design"]
+        D5["write-tests"]
+        D6["code-review"]
+        D7["deploy-check"]
+        D1 --> D2
+        D2 --> D3 & D4
+        D3 --> D5
+        D4 --> D5
+        D5 --> D6 --> D7
+    end
+
+    subgraph E["域E：数据与文档"]
+        E1["paper-analysis"]
+        E2["data-storytelling"]
+        E3["ppt-generator"]
+        E4["pdf-processing"]
+        E1 --> E2 & E3
+        E2 --> E3
+    end
+
+    subgraph F["域F：团队协作"]
+        F1["multi-agent-meeting"]
+        F2["agent-team"]
+        F3["writing-expert"]
+        F1 --> F2 --> F3
+    end
+
+    style A fill:#1a0a2e,stroke:#bc8cff,color:#c9d1d9
+    style B fill:#0a2e2e,stroke:#3fb950,color:#c9d1d9
+    style C fill:#2e1a0a,stroke:#d2991d,color:#c9d1d9
+    style D fill:#0a1628,stroke:#58a6ff,color:#c9d1d9
+    style E fill:#2e0a0a,stroke:#f78166,color:#c9d1d9
+    style F fill:#1a1a1a,stroke:#8b949e,color:#c9d1d9
+  </pre>
+
+  <h3>常见任务调度链速查</h3>
+  <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:12px;">
+    <thead>
+      <tr style="background:#21262d;">
+        <th style="padding:8px 12px;text-align:left;border:1px solid var(--border);">场景</th>
+        <th style="padding:8px 12px;text-align:left;border:1px solid var(--border);">调度序列</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">🆕 新功能</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>pm → architect → [backend + frontend 并行] → qa → writing-expert → obsidian 归档</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">🐛 Bug修复</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>qa(定位) → developer(修复) → qa(验证) → writing-expert → obsidian</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">🔌 接口变更</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>architect → backend → frontend → qa → writing-expert → obsidian</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">⚡ 性能优化</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>architect → backend → qa(基准) → writing-expert → obsidian</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">🚀 部署上线</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>qa(全量测试+签署) → devops → writing-expert → obsidian</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">🗄️ DB变更</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>architect(审批) → backend(migration) → qa(验证) → writing-expert → obsidian</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">🔎 技术调研</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>technical-researcher → architect(评审) → writing-expert → obsidian</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">🏥 卡点攻关</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>solution-consultant(诊断) → technical-researcher(调研) → solution-consultant(评审) → Sprint</code></td></tr>
+      <tr><td style="padding:8px 12px;border:1px solid var(--border);">📝 Sprint复盘</td><td style="padding:8px 12px;border:1px solid var(--border);"><code>solution-consultant → writing-expert(更新Skill) → obsidian(归档)</code></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== 图5：agent-os 五阶段闭环 ==================== -->
+<div class="diagram-container">
+  <h2>五、agent-os 五阶段闭环执行</h2>
+  <pre class="mermaid">
+stateDiagram-v2
+    [*] --> 执行前
+    执行前 --> 执行中
+    执行中 --> 执行后
+    执行后 --> 反思
+    反思 --> 学习触发
+    学习触发 --> [*]
+
+    state 执行前 {
+        [*] --> 查知识库
+        查知识库 --> 加载benchmark
+        加载benchmark --> 创建checkpoint
+        创建checkpoint --> [*]
+    }
+
+    state 执行中 {
+        [*] --> 执行Skill链_DAG并行
+        执行Skill链_DAG并行 --> HUMAN_REVIEW暂停点
+        HUMAN_REVIEW暂停点 --> 更新checkpoint
+        更新checkpoint --> 继续执行
+        继续执行 --> [*]
+    }
+
+    state 执行后 {
+        [*] --> QA验证
+        QA验证 --> 验证结果判断
+        验证结果判断 --> 自动归档 : 通过
+        验证结果判断 --> QA验证 : 失败(最多3次)
+        验证结果判断 --> 标记tech_debt : 3次失败
+        自动归档 --> [*]
+        标记tech_debt --> [*]
+    }
+
+    state 反思 {
+        [*] --> 路由正确性检查
+        路由正确性检查 --> Skill链效率评估
+        Skill链效率评估 --> 改进建议生成
+        改进建议生成 --> [*]
+    }
+
+    state 学习触发 {
+        [*] --> 三阈值检查
+        三阈值检查 --> 触发学习 : 命中阈值
+        三阈值检查 --> 跳过 : 未命中
+        触发学习 --> [*]
+        跳过 --> [*]
+    }
+  </pre>
+</div>
+
+<!-- ==================== 图6：记忆系统 ==================== -->
+<div class="diagram-container">
+  <h2>六、四层记忆金字塔</h2>
+  <pre class="mermaid">
+flowchart TB
+    subgraph L1["🔴 L1: 会话记忆（当前对话）"]
+        M1_1["Todo 清单"]
+        M1_2["当前上下文"]
+        M1_3["临时变量"]
+    end
+
+    subgraph L2["🟡 L2: 冲刺记忆（Sprint级）"]
+        M2_1["current-sprint.md"]
+        M2_2["任务进度"]
+        M2_3["checkpoint 快照"]
+    end
+
+    subgraph L3["🟢 L3: 项目记忆（项目级）"]
+        M3_1["architecture.md"]
+        M3_2["handover.md"]
+        M3_3["tech-debt.md"]
+        M3_4["decisions.md"]
+    end
+
+    subgraph L4["🔵 L4: 中枢记忆（跨项目）"]
+        M4_1["Skill 库（26个）"]
+        M4_2["Agent 定义（21个）"]
+        M4_3["project_rules.md"]
+        M4_4["patterns / lifecycle-matrix"]
+        M4_5["知识服务 API<br/>http://127.0.0.1:18787"]
+    end
+
+    L1 -->|"摘要压缩"| L2
+    L2 -->|"归档沉淀"| L3
+    L3 -->|"经验抽象"| L4
+
+    style L1 fill:#2e0000,stroke:#f85149,color:#c9d1d9
+    style L2 fill:#2e1a0a,stroke:#d2991d,color:#c9d1d9
+    style L3 fill:#0a2e1a,stroke:#3fb950,color:#c9d1d9
+    style L4 fill:#0a1628,stroke:#58a6ff,color:#c9d1d9
+  </pre>
+</div>
+
+<!-- ==================== 图7：规则约束体系 ==================== -->
+<div class="diagram-container">
+  <h2>七、规则约束体系全貌</h2>
+  <pre class="mermaid">
+flowchart TB
+    subgraph CENTRAL["📂 中枢仓库 d:\\02工作\\skill\\.trae\\rules\\project_rules.md"]
+        C1["🧑‍🤝‍🧑 团队阵容：方案(5) + 开发(4) + 业务(12) = 21 Agent"]
+        C2["⚙️ SOLO Coder 调度总则：只调度不编码"]
+        C3["🔄 DAG 执行规则：自动并行 + 断点续跑 + 最多3次重试"]
+        C4["📋 调用时机矩阵 4表（Agent / Skill / 本地 / 任务链）"]
+        C5["🔐 权限粒度：创建可 / 删除需确认 / 禁止跨目录"]
+        C6["🏷️ HUMAN-REVIEW 标记：DB-DROP / API-BREAKING / NEW-DEPENDENCY / PROD-DEPLOY / DELETE-FILE / PAYMENT-AUTH"]
+        C7["📐 文件所有权表：精确到目录/文件的读写权限"]
+    end
+
+    subgraph PROJECT["📂 项目仓库 d:\\02工作\\llm\\.trae\\rules\\project_rules.md"]
+        P1["声明三大来源：rules / skills / agents"]
+        P2["项目专属团队阵容(8人)"]
+        P3["文件所有权：backend / frontend / tests / docs / .trae"]
+        P4["继承中枢全部规则"]
+    end
+
+    subgraph USER_RULES["👤 user_rules.md（个人偏好）"]
+        U1["中文回复 + 英文代码 + 中文注释"]
+        U2["函数≤50行 / 禁止any / 禁止TODO"]
+        U3["破坏性操作前确认 / 歧义时列方案+推荐"]
+        U4["优先最简方案 / 新依赖需说明理由"]
+    end
+
+    CENTRAL -->|"继承"| PROJECT
+    PROJECT -->|"叠加"| USER_RULES
+
+    style CENTRAL fill:#1a0a2e,stroke:#bc8cff,color:#c9d1d9
+    style PROJECT fill:#0a1628,stroke:#58a6ff,color:#c9d1d9
+    style USER_RULES fill:#0a2e1a,stroke:#3fb950,color:#c9d1d9
+  </pre>
+</div>
+
+<!-- ==================== 图8：当前项目结构 ==================== -->
+<div class="diagram-container">
+  <h2>八、项目 LLM-Router 与中枢仓库的关系</h2>
+  <pre class="mermaid">
+flowchart LR
+    subgraph HUB["🏢 中枢仓库 d:\\02工作\\skill\\.trae\\"]
+        H_AGENTS["agents/ (21个)"]
+        H_SKILLS["skills/ (26个)"]
+        H_RULES["rules/project_rules.md"]
+        H_MEMORY["memory/ (知识层)"]
+    end
+
+    subgraph PROJ["📦 项目仓库 d:\\02工作\\llm\\.trae\\"]
+        P_RULES["rules/project_rules.md<br/>声明来源指针"]
+        P_SKILLS["skills/trae-local-model-setup/<br/>项目专属Skill"]
+        P_MEMORY["memory/<br/>architecture + handover + sprint + debt"]
+    end
+
+    H_AGENTS -.->|"引用"| P_RULES
+    H_SKILLS -.->|"引用"| P_RULES
+    H_RULES -.->|"继承"| P_RULES
+    H_MEMORY -.->|"查询"| P_MEMORY
+
+    subgraph APP["🚀 LLM-Router 应用"]
+        BACK["backend/<br/>router / providers / evaluator / tracker"]
+        FRONT["frontend/<br/>React 管理界面"]
+        TESTS["tests/"]
+        DOCS["docs/"]
+    end
+
+    P_RULES -->|"约束"| BACK
+    P_RULES -->|"约束"| FRONT
+    P_RULES -->|"约束"| TESTS
+    P_RULES -->|"约束"| DOCS
+
+    style HUB fill:#1a0a2e,stroke:#bc8cff,color:#c9d1d9
+    style PROJ fill:#0a1628,stroke:#58a6ff,color:#c9d1d9
+    style APP fill:#0a2e1a,stroke:#3fb950,color:#c9d1d9
+  </pre>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      primaryColor: '#161b22',
+      primaryTextColor: '#c9d1d9',
+      primaryBorderColor: '#30363d',
+      lineColor: '#58a6ff',
+      secondaryColor: '#21262d',
+      tertiaryColor: '#0d1117',
+      fontSize: '13px',
+    },
+    flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+    sequence: { useMaxWidth: true, showSequenceNumbers: false },
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,46 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - heading "LLM-Router" [level=1] [ref=e5]
+    - navigation [ref=e6]:
+      - link "总览" [ref=e7] [cursor=pointer]:
+        - /url: /
+      - link "调用记录" [ref=e8] [cursor=pointer]:
+        - /url: /calls
+      - link "成本分析" [ref=e9] [cursor=pointer]:
+        - /url: /costs
+      - link "质量评估" [ref=e10] [cursor=pointer]:
+        - /url: /quality
+      - generic [ref=e11]: 书记员 V2
+      - link "案例库" [ref=e12] [cursor=pointer]:
+        - /url: /cases
+      - link "模式" [ref=e13] [cursor=pointer]:
+        - /url: /patterns
+      - link "复盘" [ref=e14] [cursor=pointer]:
+        - /url: /review
+      - generic [ref=e15]: 路由管理
+      - link "路由详情" [ref=e16] [cursor=pointer]:
+        - /url: /routing
+    - link "设置" [ref=e17] [cursor=pointer]:
+      - /url: /settings
+  - main [ref=e18]:
+    - generic [ref=e19]:
+      - heading "设置" [level=1] [ref=e20]
+      - generic [ref=e21]:
+        - heading "当前模型" [level=2] [ref=e22]
+        - generic [ref=e23]:
+          - generic [ref=e24]: AR
+          - generic [ref=e25]:
+            - generic [ref=e26]: autoRunning
+            - generic [ref=e27]: 虚拟模型名 — 后端自动路由到实际 LLM
+        - paragraph [ref=e28]:
+          - text: Trae IDE 只需配置一个模型名
+          - code [ref=e29]: autoRunning
+          - text: ， 后端根据上下文智能选择 local / deepseekflash / deepseekpro 进行路由。
+      - generic [ref=e30]:
+        - heading "Trae IDE 配置指引" [level=2] [ref=e31]
+        - paragraph [ref=e32]: 在 Trae IDE 中配置自定义 API Provider，连接到 LLM-Router：
+        - generic [ref=e33]:
+          - paragraph [ref=e34]: "API URL: http://localhost:9433/v1"
+          - paragraph [ref=e35]: "API Key: 任意值（如 sk-111）"
+          - paragraph [ref=e36]: "模型 ID: autoRunning"
+        - paragraph [ref=e37]: Trae → autoRunning → 后端路由 → 实际模型。所有调用自动记录到 LLM-Router。

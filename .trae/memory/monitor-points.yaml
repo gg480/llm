@@ -1,0 +1,189 @@
+# 可监控点定义 — Iron锚定框架监控层
+# 用途：在每个Sprint结束时评估以下指标，评判任务是否在主控线上
+# 维护者：solution-consultant
+# 评估周期：per_sprint / per_task / daily
+
+version: "1.0"
+last_evaluated: null
+next_evaluation: null
+
+# ─── 核心监控点（P0）───
+monitor_points:
+
+  # ── 需求锚定维度 ──
+  - id: "requirement_fidelity"
+    name: "需求吻合度"
+    description: "当前产出与 RequirementContract 的语义偏离度"
+    dimension: "开发受控"
+    check_type: "programmatic"
+    check_method: "DeviationDetector.compute_fidelity()"
+    target: "fidelity_score >= 0.70"
+    agent_responsible: "solution-consultant"
+    frequency: "per_sprint"
+    on_failure: "触发 error-guard 四级预警橙/红，暂停开发回退需求锚定"
+    data_source: "backend/contracts/deviation.py"
+
+  - id: "non_goal_violation"
+    name: "Non-Goals 违规"
+    description: "产出是否包含明确排除的内容"
+    dimension: "开发受控"
+    check_type: "programmatic"
+    check_method: "DeviationDetector._check_non_goals()"
+    target: "violations == 0"
+    agent_responsible: "architect"
+    frequency: "per_task"
+    on_failure: "立即阻断，返回Phase 0重新锚定需求"
+    data_source: "backend/contracts/deviation.py"
+
+  # ── 记忆文件维度 ──
+  - id: "handover_growth"
+    name: "handover.md 膨胀度"
+    description: "handover.md 行数是否超过阈值"
+    dimension: "省Token"
+    check_type: "programmatic"
+    check_method: "wc -l .trae/memory/handover.md"
+    target: "lines < 500"
+    warning: "lines >= 400"
+    agent_responsible: "writing-expert"
+    frequency: "per_sprint"
+    on_failure: "归档旧条目到 handover-archive/，保留最近3个Sprint"
+    data_source: ".trae/memory/handover.md"
+
+  - id: "memory_weight_decay"
+    name: "记忆文件权重衰减"
+    description: "检查是否有 weight < 5 的文件被频繁加载"
+    dimension: "省Token"
+    check_type: "programmatic"
+    check_method: "解析 context-weights.yaml，检查 low-weight 文件是否进入默认上下文"
+    target: "所有 weight < 5 的文件按 on_demand 策略加载"
+    agent_responsible: "solution-consultant"
+    frequency: "per_sprint"
+    on_failure: "调整 weight 或 load_policy"
+    data_source: ".trae/memory/context-weights.yaml"
+
+  # ── Sprint 执行维度 ──
+  - id: "sprint_burndown"
+    name: "Sprint 燃尽率"
+    description: "当前 Sprint 已完成任务比例"
+    dimension: "开发受控"
+    check_type: "manual"
+    check_method: "统计 current-sprint.md 中标记为 DONE 的任务数 / 总任务数"
+    target: "DONE >= scheduled_for_current_sprint"
+    agent_responsible: "pm"
+    frequency: "daily"
+    on_failure: "重新评估优先级，延期低优先级任务"
+    data_source: ".trae/memory/current-sprint.md"
+
+  - id: "sop_compliance"
+    name: "SOP 合规度"
+    description: "当前任务是否按 SOP 模板执行"
+    dimension: "开发受控"
+    check_type: "programmatic"
+    check_method: "SOPEngine.get_status() 检查当前步骤"
+    target: "SOP 状态不在 BLOCKED 且步骤顺序正确"
+    agent_responsible: "backend-developer"
+    frequency: "per_task"
+    on_failure: "SOP 引擎暂停，等待人工确认 force=true"
+    data_source: "backend/sop/engine.py"
+
+  # ── 质量维度 ──
+  - id: "test_regression"
+    name: "测试回归"
+    description: "测试通过率是否有下降"
+    dimension: "开发质量不下降"
+    check_type: "programmatic"
+    check_method: "pytest --tb=no -q | tail -1"
+    target: "passed >= 基线 passed，failed == 0"
+    agent_responsible: "qa"
+    frequency: "per_task"
+    on_failure: "阻断合并，必须先修复测试"
+    data_source: "tests/"
+
+  - id: "build_integrity"
+    name: "构建完整性"
+    description: "前端 tsc + vite build 是否通过"
+    dimension: "开发质量不下降"
+    check_type: "programmatic"
+    check_method: "pnpm build 2>&1 | grep -E '(error|failed)'"
+    target: "零 tsc 错误，vite build 成功"
+    agent_responsible: "frontend"
+    frequency: "per_task"
+    on_failure: "阻断合并"
+    data_source: "frontend/"
+
+  - id: "cost_anomaly"
+    name: "成本异常"
+    description: "Token消耗是否超出预算"
+    dimension: "省Token"
+    check_type: "programmatic"
+    check_method: "cost-tracker 月度汇总对比上月"
+    target: "月度成本 <= 上月 * 1.2（允许20%波动）"
+    agent_responsible: "backend-developer"
+    frequency: "per_sprint"
+    on_failure: "检查路由策略，提升本地模型使用比例"
+    data_source: "backend/scribe/collector.py → scribe.db"
+
+  # ── 偏离检测维度 ──
+  - id: "architecture_deviation"
+    name: "架构偏离度"
+    description: "代码结构是否偏离 architecture.md 定义"
+    dimension: "开发受控"
+    check_type: "manual"
+    check_method: "对比 architecture.md 目录结构与实际代码目录结构"
+    target: "无未声明的模块目录"
+    agent_responsible: "architect"
+    frequency: "per_sprint"
+    on_failure: "更新 architecture.md 或删除未声明模块"
+    data_source: ".trae/memory/architecture.md vs 实际目录"
+
+  - id: "decision_completeness"
+    name: "决策记录完整性"
+    description: "重大变更是否在 decisions.md 中有对应 ADR"
+    dimension: "开发受控"
+    check_type: "manual"
+    check_method: "检查当前 Sprint 引入的新模块/删除的模块是否都有 ADR"
+    target: "每个新架构决策都有 ADR"
+    agent_responsible: "architect"
+    frequency: "per_sprint"
+    on_failure: "补充 ADR，否则不接受变更"
+    data_source: ".trae/memory/decisions.md"
+
+  # ── Skill 维度 ──
+  - id: "skill_success_rate"
+    name: "Skill 成功率"
+    description: "每个 Skill 在本 Sprint 的任务成功率"
+    dimension: "开发受控"
+    check_type: "manual"
+    check_method: "统计 error-guard 中按 skill_name 分组的成功率"
+    target: ">= 80%"
+    agent_responsible: "solution-consultant"
+    frequency: "per_sprint"
+    on_failure: "标记 Skill 迭代，下个 Sprint 优先修复"
+    data_source: "error-guard 数据 / scribe.db"
+
+# ─── 评估汇总模板 ───
+evaluation_template:
+  sprint_id: ""
+  date: ""
+  results: []
+  overall_status: ""  # "on_track" | "warning" | "off_track"
+  blocked_points: []
+  actions_required: []
+
+# ─── 本地检查脚本 ───
+local_check_scripts:
+  - name: "check_handover_size"
+    command: "powershell -Command \"(Get-Content .trae/memory/handover.md | Measure-Object -Line).Lines\""
+    description: "检查 handover.md 行数"
+  
+  - name: "check_test_regression"
+    command: "cd backend && python -m pytest tests/ -x --tb=no -q"
+    description: "运行全量测试，检查是否有回归"
+  
+  - name: "check_frontend_build"
+    command: "cd frontend && pnpm build"
+    description: "检查前端构建是否通过"
+
+  - name: "check_sop_status"
+    command: "python -m backend.cli sop list"
+    description: "检查当前 SOP 状态"

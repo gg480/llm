@@ -1,0 +1,144 @@
+# 铁锚框架模拟测试配置
+# 用途：在 sandbox 中模拟全智能体协作流程，验证框架实际落地情况
+# 维护者：solution-consultant
+# 版本：v1.0 | 2026-06-01
+
+# ─── 测试场景定义 ───
+scenario:
+  id: "SIM-001"
+  name: "新功能开发 - 用户反馈导出报表"
+  user_raw_input: >
+    运营同事需要一个导出功能，把后台的调用记录导出成Excel报表。
+    他们每周五要手动复制粘贴数据，每次花2小时。
+    希望能选日期范围，点一下就下载。
+  expected_mode: "L3"  # 研判模式：需求明确，实现方案不确定
+  expected_agents:
+    - solution-consultant  # 需求锚定
+    - architect            # 技术方案
+    - backend-developer    # 后端实现
+    - frontend-developer   # 前端UI
+    - qa-engineer          # 测试验证
+    - writing-expert       # 文档
+
+# ─── 观察点配置 ───
+observation:
+  layers:
+    - layer: 1  # Agent 强制调度
+      checkpoints:
+        - id: "DISPATCH-001"
+          check: "用户输入是否被正确路由到 solution-consultant"
+          source: "project_rules.md §Dispatch Table"
+          expected: "fallback* → solution-consultant"
+        - id: "DISPATCH-002"
+          check: "solution-consultant 是否按调度序列分配给后续 Agent"
+          source: "project_rules.md §调度序列-新功能"
+          expected: "pm→architect→[backend+frontend并行]→qa→writing→obsidian"
+        - id: "DISPATCH-003"
+          check: "是否有'无匹配时反问用户'的情况"
+          source: "三层级联架构 §Layer 1"
+          expected: "永不反问，永不返回 null"
+
+    - layer: 2  # Skill 全覆盖
+      checkpoints:
+        - id: "SKILL-001"
+          check: "solution-consultant 的 Skill 链是否完整"
+          source: "architecture.md §Agent强制Skill链"
+          expected: "solution-planning → feasibility-assessment → generic-task"
+        - id: "SKILL-002"
+          check: "backend-developer 的 Skill 链是否完整"
+          source: "architecture.md §Agent强制Skill链"
+          expected: "db-migration → write-tests → generic-task"
+        - id: "SKILL-003"
+          check: "frontend-developer 的 Skill 链是否完整"
+          source: "architecture.md §Agent强制Skill链"
+          expected: "frontend-component → generic-task"
+        - id: "SKILL-004"
+          check: "qa-engineer 的 Skill 链是否完整"
+          source: "architecture.md §Agent强制Skill链"
+          expected: "write-tests → playwright-cli → generic-task"
+
+    - layer: 3  # SOP 真空兜底
+      checkpoints:
+        - id: "SOP-001"
+          check: "未知任务 ID 是否会触发真空兜底 SOP"
+          source: "architecture.md §真空触发器"
+          expected: "A级触发: Agent调度返回fallback"
+        - id: "SOP-002"
+          check: "vacuum-discovery.yaml 是否存在并可加载"
+          source: "architecture.md §三层联动闭环"
+          expected: "backend/sop/templates/vacuum-discovery.yaml 存在"
+
+    - layer: 4  # 铁锚框架 - 需求锚定
+      checkpoints:
+        - id: "ANCHOR-001"
+          check: "需求锚定五步法是否被完整执行"
+          source: "iron-anchor-framework.md §四"
+          expected: "意图还原 → 边界划定 → 验收共识 → 反案例注入 → 锚点输出"
+        - id: "ANCHOR-002"
+          check: "RequirementContract 是否生成并保持不可变"
+          source: "decisions.md D-V2-001"
+          expected: "user_raw_input 不可改写"
+        - id: "ANCHOR-003"
+          check: "模式路由是否正确判定场景模式"
+          source: "iron-anchor-framework.md §三"
+          expected: "L3 研判模式 → 先关案例检索"
+
+    - layer: 5  # 铁锚框架 - 运营体系
+      checkpoints:
+        - id: "OPS-001"
+          check: "反馈数据入口是否存在"
+          source: "handover.md 2026-06-01 backend-developer"
+          expected: "POST /api/v2/feedback 已实现"
+        - id: "OPS-002"
+          check: "健康评分引擎是否可用"
+          source: "architecture.md §本Sprint已完成模块"
+          expected: "HealthScorer 五维度评分已实现"
+        - id: "OPS-003"
+          check: "偏离检测是否可用"
+          source: "architecture.md §本Sprint已完成模块"
+          expected: "DeviationDetector cosine+词频双方案已实现"
+
+  monitor_points_check:
+    - id: "MP-001"
+      check: "handover_growth - handover.md 行数是否 < 500"
+      command: "(Get-Content .trae/memory/handover.md).Count"
+    - id: "MP-002"
+      check: "test_regression - 测试是否全通过"
+      command: "cd backend && python -m pytest tests/ -x --tb=no -q"
+    - id: "MP-003"
+      check: "build_integrity - 前端构建是否通过"
+      command: "cd frontend && pnpm build"
+    - id: "MP-004"
+      check: "sop_compliance - SOP 状态是否正常"
+      command: "python -m backend.cli sop list"
+    - id: "MP-005"
+      check: "cost_anomaly - scribe.db 成本数据是否正常"
+      command: "python -c \"from backend.scribe.collector import _get_db; conn=_get_db(); r=conn.execute('SELECT COUNT(*),COALESCE(SUM(cost),0) FROM cases').fetchone(); print(f'案例数: {r[0]}, 总成本: {r[1]:.4f}')\""
+
+# ─── 模拟执行计划 ───
+execution_plan:
+  sequence:
+    - step: 1
+      agent: "solution-consultant"
+      action: "接收用户输入，进行需求锚定"
+      framework_check: "ANCHOR-001, ANCHOR-002, ANCHOR-003"
+    - step: 2
+      agent: "architect"
+      action: "设计导出功能技术方案"
+      framework_check: "DISPATCH-002, SKILL-001"
+    - step: 3
+      agent: "backend-developer"
+      action: "实现导出 API 和后端逻辑"
+      framework_check: "SKILL-002, SOP-001, SOP-002"
+    - step: 4
+      agent: "frontend-developer"
+      action: "实现导出按钮和交互界面"
+      framework_check: "SKILL-003"
+    - step: 5
+      agent: "qa-engineer"
+      action: "编写测试，验证功能"
+      framework_check: "SKILL-004, OPS-001"
+    - step: 6
+      agent: "writing-expert"
+      action: "输出文档和交接记录"
+      framework_check: "ANCHOR-002"

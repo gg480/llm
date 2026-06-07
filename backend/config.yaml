@@ -1,0 +1,183 @@
+# LLM-Router 配置
+# 项目定位: 透明代理 + 书记员双模式
+# Trae 只配一个 autoRunning 虚拟模型，后端自动路由到 local / deepseekflash / deepseekpro
+# 书记员旁路记录每次调用，不阻塞主流程
+
+# autoRunning 虚拟模型定义
+auto_running:
+  enabled: true
+  # RouterProvider 三层路由决策
+  # intent 层：deep-thinking → deepseek-v4-pro, code-generation → deepseek-v4-flash, quick-response → local-qwen:latest
+  # task 层：_TASK_TO_INTENT 映射
+  # pattern 层：PatternMiner 历史模式（最高 confidence）
+  # rule 层：<500 tokens 且非代码 → local；其他 → deepseek-v4-flash
+  routes:
+    intent:
+      deep-thinking: deepseek-v4-pro
+      code-generation: deepseek-v4-flash
+      quick-response: local-qwen:latest
+      local-only: local-qwen:latest
+    fallback_model: deepseek-v4-flash
+    fallback_provider: deepseek
+
+providers:
+  deepseek:
+    enabled: true
+    api_key_env: DEEPSEEK_API_KEY
+    base_url: "https://api.deepseek.com"
+    models:
+      - id: deepseek-v4-pro
+        tier: premium
+        cost_per_mtok_input: 3.00
+        cost_per_mtok_output: 6.00
+      - id: deepseek-v4-flash
+        tier: budget
+        cost_per_mtok_input: 1.00
+        cost_per_mtok_output: 2.00
+
+  ollama:
+    enabled: true
+    base_url: "http://localhost:11434"
+    models:
+      - id: local-qwen:latest
+        tier: local
+        cost_per_mtok_input: 0
+        cost_per_mtok_output: 0
+      - id: tinyllama:latest
+        tier: local
+        cost_per_mtok_input: 0
+        cost_per_mtok_output: 0
+
+proxy:
+  enabled: true  # autoRunning 单模型代理需要启用 proxy
+  model_mapping:
+    deepseek-v4-flash: quick-response
+    deepseek-v4-pro: deep-thinking
+    claude-sonnet-4-20250514: deep-thinking
+    gpt-4: deep-thinking
+    gpt-4o: code-generation
+    gpt-4o-mini: quick-response
+
+litellm:
+  # LiteLLM 代理配置（统一模型路由）
+  # 自动采集已启用：启动 litellm 代理时使用 run_litellm_proxy.py
+  #    python -m backend.scribe.run_litellm_proxy
+  # 每次 LLM 调用会自动写入 scribe 数据库
+  enabled: true
+  config_file: "litellm_config.yaml"
+  base_url: "http://localhost:9433"
+  api_key_env: LITELLM_API_KEY
+  default_model: local-qwen:latest
+  fallback_model: deepseek-v4-flash
+  timeout_seconds: 120
+  retry_count: 2
+
+skill_service:
+  # Skill 中枢仓库连接配置
+  # 知识服务: skill/.trae/skills 通过 server/index.js 提供 REST API
+  enabled: true
+  base_url: "http://localhost:18787"
+  knowledge_search_path: "/api/v2/knowledge/search"
+  knowledge_record_path: "/api/v2/knowledge/record"
+  timeout_seconds: 5
+
+decision_gateway:
+  # 决策网关 — skill 项目独立 HTTP 服务 :8765
+  # 返回决策卡（含推荐 Agent/Skill/质量门禁）
+  enabled: true
+  base_url: "http://localhost:8765"
+  decide_path: "/api/decide"
+  timeout_seconds: 2
+
+headroom:
+  # Headroom 请求压缩配置
+  # 在请求发送给 LLM 前压缩 user/tool 消息以节省 Token
+  # 默认关闭，按需开启
+  enabled: true
+  mode: library
+  compress:
+    min_tokens: 500       # <500 token 不压缩（小 prompt 无收益）
+    max_ratio: 0.5        # 最大压缩比（保留至少 50%，防止过度压缩）
+    skip_roles:
+      - system            # system prompt 绝不压缩
+      - tool              # tool_calls 结果由 headroom 内部 SmartCrusher 处理
+    skip_if_tools: true   # 有工具调用时不压缩（避免破坏 tool 格式）
+    keep_latest_rounds: 2 # 保留最新 N 轮对话不压缩（保护近期上下文）
+  # 压缩统计指标（运行时可从 CompressedProvider.get_compression_stats() 获取）
+  # - compress_count: 压缩次数
+  # - total_saved_tokens: 累计节省 token 数
+  # - avg_saved_pct: 平均压缩比
+  # - avg_latency_ms: 平均压缩耗时
+
+sop:
+  # SOP 自动触发配置
+  # 默认关闭，避免在不期望时自动创建 SOP 流程
+  auto_trigger:
+    enabled: false
+    rules:
+      - task_id: "deep-thinking"
+        template: "new-feature"
+      - task_id: "code-generation"
+        template: "new-feature"
+
+storage:
+  db_path: "~/.llm-router/calls.db"
+
+log:
+  level: INFO
+  file: "~/.llm-router/router.log"
+
+alert:
+  enabled: true
+  thresholds:
+    daily_cost: 7.0      # 日成本阈值（人民币）
+    cache_hit_rate: 0.2   # 缓存命中率阈值
+    provider_errors: 5     # 每小时 provider 错误数阈值
+
+mcp:
+  # ── MCP (Model Context Protocol) 服务端口段: 9430-9449 ──
+  # 所有 MCP 相关服务统一使用本端口段，方便防火墙/代理管理
+  #
+  #   9431  → llm 后端 (当前运行端口, HTTP MCP /api/v1/mcp/tools/*)
+  #   9433  → llm 后端 (默认端口, SSE 端点 /mcp/sse + HTTP MCP)
+  #   9435  → PaddleOCR 文字识别服务
+  #   9430, 9432, 9434, 9436-9449 → 预留（后续 MCP 能力注册）
+  #
+  # MCP Server 已集成到 FastAPI 后端（端口 9433），无需独立进程。
+  # Trae IDE 等客户端连接地址: http://localhost:9433/mcp/sse
+  enabled: true
+  transport: sse  # SSE (Server-Sent Events) 传输协议
+
+capability:
+  enabled: true
+  capabilities:
+    - name: paddle-ocr
+      display_name: "PaddleOCR 文字识别"
+      type: ocr
+      version: "2.7.0"
+      deploy_type: process
+      endpoint_url: "http://localhost:9435/ocr"
+      health_check_url: "http://localhost:9435/health"
+      health_check_interval: 30
+      resource_requirements:
+        gpu: false
+        cpu_cores: 2
+        memory: "2GB"
+      deploy_config:
+        command: "start_paddleocr.bat"
+        work_dir: "."
+        port: 9435
+        start_timeout: 30
+      model_name: "ch_PP-OCRv4"
+      model_version: "v4"
+      owner: "ai-platform"
+      docs_url: "https://github.com/PaddlePaddle/PaddleOCR"
+  health_check:
+    enabled: true
+    interval: 30
+    max_failures: 3
+    recovery_check_count: 2
+  logging:
+    enabled: true
+    record_body: true
+    max_body_length: 65536

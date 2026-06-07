@@ -1,0 +1,65 @@
+# Bug 修复 SOP
+name: Bug 修复
+description: 标准 Bug 修复流程，从问题复现到修复验证
+
+steps:
+  - name: 问题复现
+    id: reproduce
+    agent: 测试工程师
+    description: 确认 Bug 可复现，记录复现步骤和环境信息
+    depends_on: []
+
+  - name: 根因分析
+    id: root-cause-analysis
+    agent: 后端工程师
+    description: 分析日志和代码，定位 Bug 根因
+    depends_on:
+      - reproduce
+
+  - name: 修复开发
+    id: fix-development
+    agent: 后端工程师
+    description: 编写修复代码，添加单元测试
+    depends_on:
+      - root-cause-analysis
+
+  - name: Code Review
+    id: code-review
+    agent: 架构师
+    description: 代码审查，确认修复方案正确
+    depends_on:
+      - fix-development
+
+  - name: 回归测试
+    id: regression-testing
+    agent: 测试工程师
+    description: 执行回归测试套件，确保不引入新问题
+    depends_on:
+      - code-review
+    auto_check:
+      - 全量测试 0 failed，failed > 0 阻断后续步骤
+      - 更新 tech-debt.md 中对应 Bug 条目状态
+
+  - name: 上线发布
+    id: release
+    agent: 运维工程师
+    description: 修复补丁发布，更新变更日志
+    depends_on:
+      - regression-testing
+
+  - name: 修复验证
+    id: verification
+    agent: 测试工程师
+    description: 线上验证 Bug 已修复，关闭 Issue
+    depends_on:
+      - release
+
+  - name: 框架健康验证
+    id: framework-health-check
+    agent: solution-consultant
+    description: 自动检查 handover 膨胀度、测试回归、架构偏离。此步骤失败时 Bug 修复不可关闭
+    depends_on:
+      - verification
+    auto_check:
+      - handover.md 行数 < 500
+      - 全量测试 0 failed
